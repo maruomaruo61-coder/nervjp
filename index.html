@@ -123,6 +123,10 @@
   #nowPlaying .npInner { max-width: 520px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 22px 50px; }
   .favOn { color: #ff5c7a !important; }
   .viewTitle { font-size: 24px; font-weight: 900; margin: 8px 0 16px; }
+  #searchStatus { color: #9aa0b4; font-size: 13px; margin: 14px 2px 4px; line-height: 1.7; }
+  #lyricsBox { margin-top: 18px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-radius: 18px; padding: 18px; }
+  #lyricsBox h2 { font-size: 15px; margin: 0 0 10px; }
+  #lyricsText { white-space: pre-wrap; line-height: 1.9; font-size: 15px; color: #e8eaf0; margin: 0; }
 </style>
 </head>
 <body>
@@ -159,8 +163,10 @@
         <input id="searchInput" type="search" placeholder="曲名・アーティスト名">
         <button id="searchGoBtn" type="button">検索</button>
       </div>
-      <p class="hint">YouTube検索が開きます。気に入った曲のリンクをコピーして、下に貼ってください。</p>
+      <p class="hint">このページの中で検索して、そのまま再生できます。</p>
     </div>
+    <div id="searchStatus"></div>
+    <div id="searchResults"></div>
     <div class="addBox">
       <h2>リンクで追加</h2>
       <div class="addRow">
@@ -216,11 +222,15 @@
   <div id="repeatLabel">リピート: オフ</div>
 
   <div class="chips">
-    <button class="chip" id="lyricsBtn" type="button">☰ 歌詞を検索</button>
-    <button class="chip" id="ytBtn" type="button">▶ YouTubeで開く</button>
+    <button class="chip" id="lyricsBtn" type="button">☰ 歌詞</button>
     <button class="chip" id="searchBtn" type="button">🔍 曲を探す</button>
   </div>
 
+  </div>
+  <div id="lyricsBox" class="hidden">
+    <h2>歌詞</h2>
+    <p id="lyricsText"></p>
+  </div>
   </div>
 </div>
 
@@ -366,10 +376,11 @@
     var cover = document.createElement("div");
     cover.className = "coverPh"; cover.style.background = m.grad; cover.textContent = m.emoji;
     var t = document.createElement("div"); t.className = "cTitle"; t.textContent = m.label;
-    var a = document.createElement("div"); a.className = "cArtist"; a.textContent = "YouTubeで探す";
+    var a = document.createElement("div"); a.className = "cArtist"; a.textContent = "タップで検索";
     card.appendChild(cover); card.appendChild(t); card.appendChild(a);
     card.addEventListener("click", function () {
-      window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(m.q), "_blank");
+      switchView("viewSearch");
+      doSearch(m.q);
     });
     return card;
   }
@@ -404,6 +415,7 @@
     $("miniArt").src = thumb(song.id);
     $("miniTitle").textContent = song.title;
     $("miniArtist").textContent = song.artist;
+    $("lyricsBox").classList.add("hidden");
     updateFavBtn();
   }
 
@@ -536,22 +548,119 @@
   document.querySelectorAll("#bottomNav button").forEach(function (btn) {
     btn.addEventListener("click", function () { switchView(btn.getAttribute("data-view")); });
   });
-  function doSearch() {
-    var q = $("searchInput").value.trim();
-    if (q) window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(q), "_blank");
+  var PIPED = ["https://pipedapi.kavin.rocks", "https://api.piped.yt", "https://pipedapi.mha.fi", "https://pipedapi.tokhmi.xyz"];
+  var INVIDIOUS = ["https://inv.nadeko.net", "https://invidious.nerdvpn.de", "https://yt.artemislena.eu"];
+  function fetchJson(url, ms) {
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 7000) : null;
+    return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function (data) { if (timer) clearTimeout(timer); return data; });
   }
-  $("searchGoBtn").addEventListener("click", doSearch);
+  function searchPiped(base, q, filter) {
+    return fetchJson(base + "/search?q=" + encodeURIComponent(q) + "&filter=" + filter).then(function (data) {
+      var items = (data && data.items) || [];
+      return items.map(function (it) {
+        var m = (it.url || "").match(/v=([A-Za-z0-9_-]{11})/);
+        if (!m) return null;
+        return { id: m[1], title: it.title || "曲", artist: it.uploaderName || "YouTube", duration: it.duration || 0 };
+      }).filter(Boolean);
+    });
+  }
+  function searchInvidious(base, q) {
+    return fetchJson(base + "/api/v1/search?q=" + encodeURIComponent(q) + "&type=video").then(function (data) {
+      if (!Array.isArray(data)) throw new Error("bad");
+      return data.filter(function (it) { return it.videoId; }).map(function (it) {
+        return { id: it.videoId, title: it.title || "曲", artist: it.author || "YouTube", duration: it.lengthSeconds || 0 };
+      });
+    });
+  }
+  function trySearch(q) {
+    var attempts = [];
+    PIPED.forEach(function (base) { attempts.push(function () { return searchPiped(base, q, "music_songs"); }); });
+    PIPED.forEach(function (base) { attempts.push(function () { return searchPiped(base, q, "videos"); }); });
+    INVIDIOUS.forEach(function (base) { attempts.push(function () { return searchInvidious(base, q); }); });
+    var i = 0;
+    function next() {
+      if (i >= attempts.length) return Promise.reject(new Error("all failed"));
+      var fn = attempts[i++];
+      return fn().then(function (results) {
+        if (results && results.length) return results;
+        return next();
+      }).catch(next);
+    }
+    return next();
+  }
+  function addAndPlay(song) {
+    var at = -1;
+    queue.forEach(function (s2, idx) { if (s2.id === song.id) at = idx; });
+    if (at < 0) {
+      queue.push({ id: song.id, title: song.title, artist: song.artist });
+      at = queue.length - 1;
+      save();
+    }
+    renderQueue();
+    playIndex(at);
+    openNowPlaying();
+  }
+  function renderSearchResults(results) {
+    var box = $("searchResults");
+    box.innerHTML = "";
+    results.slice(0, 20).forEach(function (song) {
+      var row = document.createElement("button");
+      row.type = "button"; row.className = "qItem";
+      var img = document.createElement("img");
+      img.src = thumb(song.id); img.alt = "";
+      var text = document.createElement("span"); text.className = "qText";
+      var t = document.createElement("div"); t.className = "qTitle"; t.textContent = song.title;
+      var a = document.createElement("div"); a.className = "qArtist";
+      a.textContent = song.artist + (song.duration ? " ・ " + fmt(song.duration) : "");
+      text.appendChild(t); text.appendChild(a);
+      var plus = document.createElement("span"); plus.className = "qDel"; plus.textContent = "＋";
+      plus.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var exists = queue.some(function (s2) { return s2.id === song.id; });
+        if (!exists) { queue.push({ id: song.id, title: song.title, artist: song.artist }); save(); renderQueue(); }
+        plus.textContent = "✓";
+      });
+      row.appendChild(img); row.appendChild(text); row.appendChild(plus);
+      row.addEventListener("click", function () { addAndPlay(song); });
+      box.appendChild(row);
+    });
+  }
+  function doSearch(query) {
+    var q = (query || $("searchInput").value).trim();
+    if (!q) return;
+    $("searchInput").value = q;
+    $("searchStatus").textContent = "「" + q + "」を検索中…";
+    $("searchResults").innerHTML = "";
+    trySearch(q).then(function (results) {
+      $("searchStatus").textContent = results.length + "件見つかりました。タップで再生、＋でライブラリに追加できます。";
+      renderSearchResults(results);
+    }).catch(function () {
+      $("searchStatus").textContent = "検索サーバーにつながりませんでした。少し待って、もう一度試してください。下の欄にYouTubeリンクを貼って追加もできます。";
+    });
+  }
+  $("searchGoBtn").addEventListener("click", function () { doSearch(); });
   $("searchInput").addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
   (function () {
     var h = new Date().getHours();
     $("greet").textContent = h < 5 ? "こんばんは" : h < 11 ? "おはよう" : h < 18 ? "こんにちは" : "こんばんは";
   })();
   $("lyricsBtn").addEventListener("click", function () {
-    var q = current >= 0 ? queue[current].title + " 歌詞" : "歌詞";
-    window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank");
-  });
-  $("ytBtn").addEventListener("click", function () {
-    if (current >= 0) window.open("https://www.youtube.com/watch?v=" + queue[current].id, "_blank");
+    var box = $("lyricsBox"), text = $("lyricsText");
+    if (current < 0) return;
+    box.classList.remove("hidden");
+    text.textContent = "歌詞を探しています…";
+    box.scrollIntoView({ behavior: "smooth" });
+    var song = queue[current];
+    var cleanTitle = song.title.replace(/\[.*?\]|\(.*?\)|【.*?】/g, "").trim();
+    fetchJson("https://lrclib.net/api/search?q=" + encodeURIComponent(cleanTitle + " " + song.artist), 9000)
+      .then(function (data) {
+        var hit = (data || []).filter(function (d) { return d.plainLyrics; })[0];
+        text.textContent = hit ? hit.plainLyrics : "この曲の歌詞は見つかりませんでした。";
+      })
+      .catch(function () { text.textContent = "歌詞サーバーにつながりませんでした。"; });
   });
   $("searchBtn").addEventListener("click", function () {
     closeNowPlaying();
