@@ -549,7 +549,9 @@
     btn.addEventListener("click", function () { switchView(btn.getAttribute("data-view")); });
   });
   var PIPED = ["https://pipedapi.kavin.rocks", "https://api.piped.yt", "https://pipedapi.mha.fi", "https://pipedapi.tokhmi.xyz"];
-  var INVIDIOUS = ["https://inv.nadeko.net", "https://invidious.nerdvpn.de", "https://yt.artemislena.eu"];
+  var INVIDIOUS = ["https://yt.chocolatemoo53.com", "https://inv.nadeko.net", "https://invidious.nerdvpn.de",
+    "https://invidious.tiekoetter.com", "https://y.com.sb", "https://invidious.flokinet.to",
+    "https://invidious.darkness.services", "https://yewtu.be"];
   function fetchJson(url, ms) {
     var ctrl = ("AbortController" in window) ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 7000) : null;
@@ -575,21 +577,50 @@
       });
     });
   }
+  function discoverInvidious() {
+    return fetchJson("https://api.invidious.io/instances.json?sort_by=health", 5000)
+      .then(function (raw) {
+        if (!Array.isArray(raw)) return [];
+        return raw.filter(function (entry) {
+          var info = entry && entry[1];
+          return info && info.api && info.type === "https" && info.cors !== false && info.uri;
+        }).map(function (entry) { return entry[1].uri.replace(/\/$/, ""); }).slice(0, 8);
+      })
+      .catch(function () { return []; });
+  }
+  function raceSearch(attempts) {
+    return new Promise(function (resolve, reject) {
+      var remaining = attempts.length;
+      if (!remaining) { reject(new Error("none")); return; }
+      var done = false;
+      attempts.forEach(function (fn) {
+        fn().then(function (results) {
+          if (done) return;
+          if (results && results.length) { done = true; resolve(results); return; }
+          if (--remaining === 0) reject(new Error("empty"));
+        }).catch(function () {
+          if (!done && --remaining === 0) reject(new Error("all failed"));
+        });
+      });
+    });
+  }
   function trySearch(q) {
-    var attempts = [];
-    PIPED.forEach(function (base) { attempts.push(function () { return searchPiped(base, q, "music_songs"); }); });
-    PIPED.forEach(function (base) { attempts.push(function () { return searchPiped(base, q, "videos"); }); });
-    INVIDIOUS.forEach(function (base) { attempts.push(function () { return searchInvidious(base, q); }); });
-    var i = 0;
-    function next() {
-      if (i >= attempts.length) return Promise.reject(new Error("all failed"));
-      var fn = attempts[i++];
-      return fn().then(function (results) {
-        if (results && results.length) return results;
-        return next();
-      }).catch(next);
-    }
-    return next();
+    return discoverInvidious().then(function (found) {
+      var invidious = found.concat(INVIDIOUS.filter(function (u) { return found.indexOf(u) < 0; }));
+      var attempts = [];
+      invidious.forEach(function (base) {
+        attempts.push(function () { return searchInvidious(base, q); });
+      });
+      PIPED.forEach(function (base) {
+        attempts.push(function () { return searchPiped(base, q, "music_songs"); });
+      });
+      return raceSearch(attempts).catch(function () {
+        var retry = PIPED.map(function (base) {
+          return function () { return searchPiped(base, q, "videos"); };
+        });
+        return raceSearch(retry);
+      });
+    });
   }
   function addAndPlay(song) {
     var at = -1;
