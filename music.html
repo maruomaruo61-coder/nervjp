@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>りおミュージック | nervjp</title>
+<meta name="description" content="YouTubeの曲を音楽プレイヤー風に再生できるページ。">
+<meta name="theme-color" content="#0b0b10">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; color: #fff; min-height: 100dvh;
+    background: radial-gradient(120% 70% at 50% 0%, #3a3f4a 0%, #17181d 45%, #0b0b10 100%);
+  }
+  #bgArt {
+    position: fixed; inset: -40px; background-size: cover; background-position: center;
+    filter: blur(60px) brightness(.45); opacity: 0; transition: opacity .8s; z-index: 0;
+  }
+  main { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 22px 40px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; }
+  .topbar .brand { font-weight: 900; letter-spacing: .06em; font-size: 15px; }
+  .topbar .brand span { color: #ff3b57; }
+  .iconBtn {
+    border: none; background: rgba(255,255,255,.08); color: #fff; width: 40px; height: 40px;
+    border-radius: 50%; font-size: 18px; cursor: pointer; font-family: inherit;
+  }
+  #artWrap { margin: 26px auto 0; width: min(78vw, 360px); aspect-ratio: 1; }
+  #art {
+    width: 100%; height: 100%; border-radius: 14px; object-fit: cover; display: block;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55); background: #26272e;
+  }
+  #artPlaceholder {
+    width: 100%; height: 100%; border-radius: 14px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; background: linear-gradient(145deg,#2c2e38,#1a1b21);
+    color: #9aa0b4; font-size: 14px; text-align: center; padding: 20px; line-height: 1.8;
+  }
+  #artPlaceholder .note { font-size: 64px; }
+  h1#title { font-size: 26px; margin: 26px 0 4px; line-height: 1.3; word-break: break-word; }
+  #artist { color: #b9bdc9; font-size: 16px; margin: 0; }
+  #seekRow { margin-top: 22px; }
+  input[type="range"] { width: 100%; accent-color: #e0656f; height: 28px; cursor: pointer; }
+  .times { display: flex; justify-content: space-between; color: #c9ccd6; font-size: 13px; margin-top: -2px; }
+  #controls { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 0 2px; }
+  .ctl { border: none; background: none; color: #e8eaf0; font-size: 24px; cursor: pointer; padding: 10px; font-family: inherit; }
+  .ctl.on { color: #ff8f9d; }
+  .ctl small { display: block; font-size: 9px; margin-top: -4px; }
+  #playBtn {
+    width: 84px; height: 84px; border-radius: 50%; border: none; background: #fff; color: #111;
+    font-size: 32px; cursor: pointer; box-shadow: 0 12px 34px rgba(0,0,0,.5); font-family: inherit;
+  }
+  #repeatLabel { text-align: center; color: #9aa0b4; font-size: 12px; margin-top: 10px; }
+  .chips { display: flex; gap: 10px; margin-top: 18px; overflow-x: auto; padding-bottom: 4px; }
+  .chip {
+    flex: 0 0 auto; border: none; cursor: pointer; font-family: inherit; font-weight: 700; font-size: 14px;
+    background: rgba(255,255,255,.10); color: #fff; border-radius: 999px; padding: 12px 20px;
+  }
+  .addBox { margin-top: 26px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-radius: 18px; padding: 16px; }
+  .addBox h2 { font-size: 15px; margin: 0 0 10px; }
+  .addRow { display: flex; gap: 8px; }
+  .addRow input {
+    flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.35); color: #fff;
+    border-radius: 12px; padding: 13px 14px; font-size: 15px; font-family: inherit;
+  }
+  .addRow button {
+    border: none; cursor: pointer; font-family: inherit; font-weight: 900; font-size: 15px;
+    background: #ff3b57; color: #fff; border-radius: 12px; padding: 0 20px;
+  }
+  .hint { color: #9aa0b4; font-size: 12px; line-height: 1.7; margin: 10px 0 0; }
+  #queue { margin-top: 22px; }
+  #queue h2 { font-size: 15px; margin: 0 0 8px; }
+  .qItem {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+    border: none; background: none; color: #fff; font-family: inherit; padding: 9px 8px; border-radius: 14px;
+  }
+  .qItem:hover { background: rgba(255,255,255,.07); }
+  .qItem.playing { background: rgba(255,59,87,.16); }
+  .qItem img { width: 52px; height: 52px; border-radius: 9px; object-fit: cover; flex: 0 0 auto; }
+  .qItem .qText { flex: 1; min-width: 0; }
+  .qItem .qTitle { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qItem .qArtist { color: #9aa0b4; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .qItem .qDel { color: #8b90a2; font-size: 17px; padding: 6px; }
+  .empty { color: #9aa0b4; font-size: 13px; line-height: 1.8; }
+  #ytBox { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; bottom: 0; left: 0; }
+  .hidden { display: none !important; }
+  main { padding-bottom: 190px; }
+  .profileRow { display: flex; align-items: center; gap: 14px; }
+  .avatar { width: 56px; height: 56px; border-radius: 50%; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-size: 28px; background: linear-gradient(135deg,#ff3b57,#7a3cff); }
+  .profileRow .appName { font-size: 27px; font-weight: 900; line-height: 1.15; }
+  .profileRow .greet { color: #9aa0b4; font-size: 15px; margin-top: 2px; }
+  .profileRow .spacer { flex: 1; }
+  .sectionTitle { font-size: 21px; font-weight: 900; margin: 30px 0 14px; line-height: 1.4; }
+  .cardRow { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 6px; margin: 0 -22px; padding-left: 22px; padding-right: 22px; scrollbar-width: none; }
+  .cardRow::-webkit-scrollbar { display: none; }
+  .songCard { flex: 0 0 168px; border: none; background: none; color: #fff; font-family: inherit; text-align: left; cursor: pointer; padding: 0; }
+  .songCard img, .songCard .coverPh { width: 168px; height: 168px; border-radius: 12px; object-fit: cover; display: flex; align-items: center; justify-content: center; font-size: 52px; }
+  .songCard .cTitle { font-weight: 700; font-size: 16px; margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .songCard .cArtist { color: #9aa0b4; font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #miniPlayer {
+    position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 20;
+    max-width: 496px; margin: 0 auto; display: flex; align-items: center; gap: 12px;
+    background: rgba(34,35,42,.96); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 9px 14px 9px 9px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.5); cursor: pointer;
+  }
+  #miniPlayer img { width: 52px; height: 52px; border-radius: 11px; object-fit: cover; }
+  #miniPlayer .mText { flex: 1; min-width: 0; }
+  #miniPlayer .mTitle { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #miniPlayer .mArtist { color: #9aa0b4; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #miniPlayer button { border: none; background: none; color: #fff; font-size: 24px; cursor: pointer; padding: 8px; font-family: inherit; }
+  #bottomNav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; display: flex;
+    background: rgba(13,13,18,.97); border-top: 1px solid rgba(255,255,255,.07);
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+  #bottomNav button { flex: 1; border: none; background: none; color: #c9ccd6; font-family: inherit; cursor: pointer; font-size: 12px; font-weight: 700; padding: 4px 0 2px; }
+  #bottomNav button .navIcon { display: block; font-size: 22px; margin: 0 auto 3px; width: 58px; padding: 3px 0; border-radius: 999px; }
+  #bottomNav button.active { color: #fff; }
+  #bottomNav button.active .navIcon { background: rgba(255,59,87,.28); }
+  #nowPlaying {
+    position: fixed; inset: 0; z-index: 30; overflow-y: auto;
+    background: radial-gradient(120% 70% at 50% 0%, #3a3f4a 0%, #17181d 45%, #0b0b10 100%);
+  }
+  #nowPlaying .npInner { max-width: 520px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 22px 50px; }
+  .favOn { color: #ff5c7a !important; }
+  .viewTitle { font-size: 24px; font-weight: 900; margin: 8px 0 16px; }
+</style>
+</head>
+<body>
+<div id="bgArt"></div>
+<main>
+  <!-- ホーム -->
+  <section id="viewHome">
+    <div class="profileRow">
+      <div class="avatar">🎧</div>
+      <div>
+        <div class="appName">りおミュージック</div>
+        <div class="greet" id="greet">こんにちは</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="iconBtn" id="statsBtn" type="button" aria-label="再生リスト">📊</button>
+    </div>
+
+    <h2 class="sectionTitle">あなたへのおすすめ</h2>
+    <div class="cardRow" id="recoRow"></div>
+
+    <h2 class="sectionTitle">気分で探す</h2>
+    <div class="cardRow" id="moodRow"></div>
+
+    <h2 class="sectionTitle">最近追加した曲</h2>
+    <div id="recentList"></div>
+  </section>
+
+  <!-- 検索 -->
+  <section id="viewSearch" class="hidden">
+    <h2 class="viewTitle">検索</h2>
+    <div class="addBox" style="margin-top:0">
+      <h2>曲名で探す</h2>
+      <div class="addRow">
+        <input id="searchInput" type="search" placeholder="曲名・アーティスト名">
+        <button id="searchGoBtn" type="button">検索</button>
+      </div>
+      <p class="hint">YouTube検索が開きます。気に入った曲のリンクをコピーして、下に貼ってください。</p>
+    </div>
+    <div class="addBox">
+      <h2>リンクで追加</h2>
+      <div class="addRow">
+        <input id="urlInput" type="url" inputmode="url" placeholder="YouTubeのリンクを貼る">
+        <button id="addBtn" type="button">追加</button>
+      </div>
+      <p class="hint">追加した曲はライブラリに保存されます（この端末のみ）。</p>
+    </div>
+  </section>
+
+  <!-- ライブラリ -->
+  <section id="viewLibrary" class="hidden">
+    <h2 class="viewTitle">ライブラリ</h2>
+    <div id="queueList"></div>
+  </section>
+
+  <!-- お気に入り -->
+  <section id="viewFav" class="hidden">
+    <h2 class="viewTitle">お気に入り</h2>
+    <div id="favList"></div>
+  </section>
+</main>
+
+<!-- 再生中（全画面） -->
+<div id="nowPlaying" class="hidden">
+  <div class="npInner">
+  <div class="topbar">
+    <button class="iconBtn" id="closeNpBtn" type="button" aria-label="閉じる">⌄</button>
+    <div class="brand">再生中</div>
+    <button class="iconBtn" id="favBtn" type="button" aria-label="お気に入り">🤍</button>
+  </div>
+
+  <div id="artWrap">
+    <div id="artPlaceholder"><div class="note">🎵</div><div>下にYouTubeの曲リンクを貼ると<br>ここにジャケットが出ます</div></div>
+    <img id="art" class="hidden" alt="ジャケット">
+  </div>
+
+  <h1 id="title">曲を選んでね</h1>
+  <p id="artist">YouTubeリンクから再生します</p>
+
+  <div id="seekRow">
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
+    <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  </div>
+
+  <div id="controls">
+    <button class="ctl" id="shuffleBtn" type="button" aria-label="シャッフル">🔀</button>
+    <button class="ctl" id="prevBtn" type="button" aria-label="前の曲">⏮</button>
+    <button id="playBtn" type="button" aria-label="再生 / 一時停止">▶</button>
+    <button class="ctl" id="nextBtn" type="button" aria-label="次の曲">⏭</button>
+    <button class="ctl" id="repeatBtn" type="button" aria-label="リピート">🔁</button>
+  </div>
+  <div id="repeatLabel">リピート: オフ</div>
+
+  <div class="chips">
+    <button class="chip" id="lyricsBtn" type="button">☰ 歌詞を検索</button>
+    <button class="chip" id="ytBtn" type="button">▶ YouTubeで開く</button>
+    <button class="chip" id="searchBtn" type="button">🔍 曲を探す</button>
+  </div>
+
+  </div>
+</div>
+
+<div id="miniPlayer" class="hidden">
+  <img id="miniArt" alt="">
+  <div class="mText"><div class="mTitle" id="miniTitle"></div><div class="mArtist" id="miniArtist"></div></div>
+  <button id="miniPlayBtn" type="button" aria-label="再生 / 一時停止">▶</button>
+  <button id="miniNextBtn" type="button" aria-label="次の曲">⏭</button>
+</div>
+
+<nav id="bottomNav">
+  <button type="button" data-view="viewHome" class="active"><span class="navIcon">🏠</span>ホーム</button>
+  <button type="button" data-view="viewSearch"><span class="navIcon">🔍</span>検索</button>
+  <button type="button" data-view="viewLibrary"><span class="navIcon">🎵</span>ライブラリ</button>
+  <button type="button" data-view="viewFav"><span class="navIcon">🤍</span>お気に入り</button>
+</nav>
+
+<div id="ytBox"><div id="ytPlayer"></div></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var queue = [];
+  try { queue = JSON.parse(localStorage.getItem("nervMusicQueue") || "[]"); } catch (e) { queue = []; }
+  var current = -1, shuffle = false, repeat = 0; // 0 off, 1 all, 2 one
+  var favs = [];
+  try { favs = JSON.parse(localStorage.getItem("nervMusicFavs") || "[]"); } catch (e) { favs = []; }
+  function saveFavs() { try { localStorage.setItem("nervMusicFavs", JSON.stringify(favs)); } catch (e) {} }
+  var MOODS = [
+    { label: "ボカロ", q: "ボーカロイド 人気曲", emoji: "🎤", grad: "linear-gradient(135deg,#7a3cff,#ff3b9d)" },
+    { label: "邦楽ヒット", q: "邦楽 ヒット曲 2026", emoji: "🇯🇵", grad: "linear-gradient(135deg,#ff3b57,#ff9d3b)" },
+    { label: "アニメ", q: "アニメ 主題歌 人気", emoji: "✨", grad: "linear-gradient(135deg,#3b9dff,#3bffcf)" },
+    { label: "夜に聴く", q: "夜 チル 邦楽", emoji: "🌙", grad: "linear-gradient(135deg,#1c2a6b,#7a3cff)" },
+    { label: "作業用", q: "作業用BGM 集中", emoji: "💻", grad: "linear-gradient(135deg,#0f766e,#84cc16)" },
+    { label: "ゲーム音楽", q: "ゲーム BGM 人気", emoji: "🎮", grad: "linear-gradient(135deg,#b45309,#ef4444)" }
+  ];
+  var player = null, playerReady = false, seeking = false;
+
+  function save() { try { localStorage.setItem("nervMusicQueue", JSON.stringify(queue)); } catch (e) {} }
+  function fmt(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2);
+  }
+  function thumb(id) { return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }
+
+  function parseId(text) {
+    text = (text || "").trim();
+    var m = text.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if (m) return m[1];
+    if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
+    return null;
+  }
+
+  function renderQueue() {
+    var box = $("queueList");
+    box.innerHTML = "";
+    if (!queue.length) {
+      box.innerHTML = '<p class="empty">まだ曲がありません。「検索」タブからYouTubeリンクを貼って追加してください。</p>';
+      renderHome();
+      renderFavs();
+      return;
+    }
+    queue.forEach(function (song, i) {
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "qItem" + (i === current ? " playing" : "");
+      var img = document.createElement("img");
+      img.src = thumb(song.id); img.alt = "";
+      var text = document.createElement("span"); text.className = "qText";
+      var t = document.createElement("div"); t.className = "qTitle";
+      t.textContent = (i === current ? "♪ " : "") + song.title;
+      var a = document.createElement("div"); a.className = "qArtist"; a.textContent = song.artist;
+      text.appendChild(t); text.appendChild(a);
+      var del = document.createElement("span"); del.className = "qDel"; del.textContent = "✕";
+      del.addEventListener("click", function (e) {
+        e.stopPropagation();
+        queue.splice(i, 1);
+        if (current === i) current = -1; else if (current > i) current -= 1;
+        save(); renderQueue();
+      });
+      row.appendChild(img); row.appendChild(text); row.appendChild(del);
+      row.addEventListener("click", function () { playIndex(i); openNowPlaying(); });
+      box.appendChild(row);
+    });
+    renderHome();
+    renderFavs();
+  }
+
+  function songRow(song, i, container) {
+    var row = document.createElement("button");
+    row.type = "button";
+    row.className = "qItem" + (i === current ? " playing" : "");
+    var img = document.createElement("img");
+    img.src = thumb(song.id); img.alt = "";
+    var text = document.createElement("span"); text.className = "qText";
+    var t = document.createElement("div"); t.className = "qTitle";
+    t.textContent = (i === current ? "♪ " : "") + song.title;
+    var a = document.createElement("div"); a.className = "qArtist"; a.textContent = song.artist;
+    text.appendChild(t); text.appendChild(a);
+    row.appendChild(img); row.appendChild(text);
+    row.addEventListener("click", function () { playIndex(i); openNowPlaying(); });
+    container.appendChild(row);
+  }
+
+  function renderHome() {
+    var reco = $("recoRow");
+    reco.innerHTML = "";
+    if (queue.length) {
+      queue.slice().reverse().slice(0, 10).forEach(function (song) {
+        var i = queue.indexOf(song);
+        var card = document.createElement("button");
+        card.type = "button"; card.className = "songCard";
+        var img = document.createElement("img");
+        img.src = thumb(song.id); img.alt = "";
+        var t = document.createElement("div"); t.className = "cTitle"; t.textContent = song.title;
+        var a = document.createElement("div"); a.className = "cArtist"; a.textContent = song.artist;
+        card.appendChild(img); card.appendChild(t); card.appendChild(a);
+        card.addEventListener("click", function () { playIndex(i); openNowPlaying(); });
+        reco.appendChild(card);
+      });
+    } else {
+      MOODS.slice(0, 3).forEach(function (m) { reco.appendChild(moodCard(m)); });
+    }
+    var mood = $("moodRow");
+    mood.innerHTML = "";
+    MOODS.forEach(function (m) { mood.appendChild(moodCard(m)); });
+    var recent = $("recentList");
+    recent.innerHTML = "";
+    if (!queue.length) {
+      recent.innerHTML = '<p class="empty">まだ曲がありません。下の「検索」から曲を追加してください。</p>';
+    } else {
+      queue.slice().reverse().slice(0, 5).forEach(function (song) {
+        songRow(song, queue.indexOf(song), recent);
+      });
+    }
+  }
+
+  function moodCard(m) {
+    var card = document.createElement("button");
+    card.type = "button"; card.className = "songCard";
+    var cover = document.createElement("div");
+    cover.className = "coverPh"; cover.style.background = m.grad; cover.textContent = m.emoji;
+    var t = document.createElement("div"); t.className = "cTitle"; t.textContent = m.label;
+    var a = document.createElement("div"); a.className = "cArtist"; a.textContent = "YouTubeで探す";
+    card.appendChild(cover); card.appendChild(t); card.appendChild(a);
+    card.addEventListener("click", function () {
+      window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(m.q), "_blank");
+    });
+    return card;
+  }
+
+  function renderFavs() {
+    var box = $("favList");
+    if (!box) return;
+    box.innerHTML = "";
+    var favSongs = queue.filter(function (song) { return favs.indexOf(song.id) >= 0; });
+    if (!favSongs.length) {
+      box.innerHTML = '<p class="empty">お気に入りはまだありません。再生画面の🤍を押すと追加できます。</p>';
+      return;
+    }
+    favSongs.forEach(function (song) { songRow(song, queue.indexOf(song), box); });
+  }
+
+  function openNowPlaying() { $("nowPlaying").classList.remove("hidden"); }
+  function closeNowPlaying() { $("nowPlaying").classList.add("hidden"); }
+
+  function showSong(song) {
+    $("title").textContent = song.title;
+    $("artist").textContent = song.artist;
+    var art = $("art");
+    art.src = "https://i.ytimg.com/vi/" + song.id + "/hqdefault.jpg";
+    art.classList.remove("hidden");
+    $("artPlaceholder").classList.add("hidden");
+    var bg = $("bgArt");
+    bg.style.backgroundImage = "url(" + thumb(song.id) + ")";
+    bg.style.opacity = "1";
+    document.title = song.title + " | りおミュージック";
+    $("miniPlayer").classList.remove("hidden");
+    $("miniArt").src = thumb(song.id);
+    $("miniTitle").textContent = song.title;
+    $("miniArtist").textContent = song.artist;
+    updateFavBtn();
+  }
+
+  function updateFavBtn() {
+    var on = current >= 0 && favs.indexOf(queue[current].id) >= 0;
+    $("favBtn").textContent = on ? "❤️" : "🤍";
+  }
+
+  function playIndex(i) {
+    if (i < 0 || i >= queue.length) return;
+    current = i;
+    showSong(queue[i]);
+    renderQueue();
+    if (playerReady && player) player.loadVideoById(queue[i].id);
+    $("playBtn").textContent = "⏸";
+    $("miniPlayBtn").textContent = "⏸";
+  }
+
+  function nextIndex(manual) {
+    if (!queue.length) return -1;
+    if (repeat === 2 && !manual) return current;
+    if (shuffle && queue.length > 1) {
+      var n;
+      do { n = Math.floor(Math.random() * queue.length); } while (n === current);
+      return n;
+    }
+    var next = current + 1;
+    if (next >= queue.length) return (repeat === 1 || manual) ? 0 : -1;
+    return next;
+  }
+
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player("ytPlayer", {
+      width: "1", height: "1",
+      playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady: function () {
+          playerReady = true;
+          if (current >= 0) player.cueVideoById(queue[current].id);
+        },
+        onStateChange: function (e) {
+          if (e.data === YT.PlayerState.PLAYING) { $("playBtn").textContent = "⏸"; $("miniPlayBtn").textContent = "⏸"; }
+          if (e.data === YT.PlayerState.PAUSED) { $("playBtn").textContent = "▶"; $("miniPlayBtn").textContent = "▶"; }
+          if (e.data === YT.PlayerState.ENDED) {
+            var n = nextIndex(false);
+            if (n >= 0) playIndex(n); else { $("playBtn").textContent = "▶"; $("miniPlayBtn").textContent = "▶"; }
+          }
+        }
+      }
+    });
+  };
+
+  setInterval(function () {
+    if (!playerReady || !player || current < 0 || seeking) return;
+    try {
+      var d = player.getDuration() || 0, c = player.getCurrentTime() || 0;
+      $("dur").textContent = fmt(d);
+      $("cur").textContent = fmt(c);
+      $("seek").value = d > 0 ? Math.round(c / d * 1000) : 0;
+    } catch (e) {}
+  }, 500);
+
+  $("seek").addEventListener("pointerdown", function () { seeking = true; });
+  $("seek").addEventListener("change", function () {
+    seeking = false;
+    if (playerReady && player && current >= 0) {
+      var d = player.getDuration() || 0;
+      if (d > 0) player.seekTo(d * Number($("seek").value) / 1000, true);
+    }
+  });
+
+  $("playBtn").addEventListener("click", function () {
+    if (current < 0) {
+      if (queue.length) playIndex(0);
+      else { closeNowPlaying(); switchView("viewSearch"); }
+      return;
+    }
+    if (!playerReady || !player) return;
+    var state = player.getPlayerState();
+    if (state === YT.PlayerState.PLAYING) player.pauseVideo();
+    else player.playVideo();
+  });
+  $("nextBtn").addEventListener("click", function () {
+    var n = nextIndex(true);
+    if (n >= 0) playIndex(n);
+  });
+  $("prevBtn").addEventListener("click", function () {
+    if (playerReady && player && current >= 0 && player.getCurrentTime() > 3) {
+      player.seekTo(0, true);
+      return;
+    }
+    if (queue.length) playIndex((current - 1 + queue.length) % queue.length);
+  });
+  $("shuffleBtn").addEventListener("click", function () {
+    shuffle = !shuffle;
+    $("shuffleBtn").classList.toggle("on", shuffle);
+  });
+  $("repeatBtn").addEventListener("click", function () {
+    repeat = (repeat + 1) % 3;
+    $("repeatBtn").classList.toggle("on", repeat !== 0);
+    $("repeatLabel").textContent = "リピート: " + ["オフ", "全曲", "1曲"][repeat];
+  });
+  $("closeNpBtn").addEventListener("click", closeNowPlaying);
+  $("miniPlayer").addEventListener("click", openNowPlaying);
+  $("miniPlayBtn").addEventListener("click", function (e) {
+    e.stopPropagation();
+    $("playBtn").click();
+  });
+  $("miniNextBtn").addEventListener("click", function (e) {
+    e.stopPropagation();
+    $("nextBtn").click();
+  });
+  $("favBtn").addEventListener("click", function () {
+    if (current < 0) return;
+    var id = queue[current].id;
+    var at = favs.indexOf(id);
+    if (at >= 0) favs.splice(at, 1); else favs.push(id);
+    saveFavs(); updateFavBtn(); renderFavs();
+  });
+  $("statsBtn").addEventListener("click", function () { switchView("viewLibrary"); });
+  function switchView(id) {
+    ["viewHome", "viewSearch", "viewLibrary", "viewFav"].forEach(function (v) {
+      $(v).classList.toggle("hidden", v !== id);
+    });
+    document.querySelectorAll("#bottomNav button").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-view") === id);
+    });
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("#bottomNav button").forEach(function (btn) {
+    btn.addEventListener("click", function () { switchView(btn.getAttribute("data-view")); });
+  });
+  function doSearch() {
+    var q = $("searchInput").value.trim();
+    if (q) window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(q), "_blank");
+  }
+  $("searchGoBtn").addEventListener("click", doSearch);
+  $("searchInput").addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+  (function () {
+    var h = new Date().getHours();
+    $("greet").textContent = h < 5 ? "こんばんは" : h < 11 ? "おはよう" : h < 18 ? "こんにちは" : "こんばんは";
+  })();
+  $("lyricsBtn").addEventListener("click", function () {
+    var q = current >= 0 ? queue[current].title + " 歌詞" : "歌詞";
+    window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank");
+  });
+  $("ytBtn").addEventListener("click", function () {
+    if (current >= 0) window.open("https://www.youtube.com/watch?v=" + queue[current].id, "_blank");
+  });
+  $("searchBtn").addEventListener("click", function () {
+    closeNowPlaying();
+    switchView("viewSearch");
+  });
+
+  function addSong() {
+    var input = $("urlInput");
+    var id = parseId(input.value);
+    if (!id) {
+      window.alert("YouTubeのリンクを貼ってください。曲名だけでは追加できません。「🔍 曲を探す」から検索できます。");
+      return;
+    }
+    var song = { id: id, title: "読み込み中…", artist: "YouTube" };
+    queue.push(song);
+    save(); renderQueue();
+    input.value = "";
+    fetch("https://noembed.com/embed?url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data && data.title) song.title = data.title;
+        if (data && data.author_name) song.artist = data.author_name;
+        save(); renderQueue();
+        if (queue.indexOf(song) === current) showSong(song);
+      })
+      .catch(function () {
+        song.title = "YouTubeの曲";
+        save(); renderQueue();
+      });
+    if (current < 0) playIndex(queue.length - 1);
+  }
+  $("addBtn").addEventListener("click", addSong);
+  $("urlInput").addEventListener("keydown", function (e) { if (e.key === "Enter") addSong(); });
+
+  renderQueue();
+  if (queue.length) { current = 0; showSong(queue[0]); renderQueue(); }
+})();
+</script>
+</body>
+</html>
