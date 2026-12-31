@@ -1194,6 +1194,73 @@
     });
   }
 
+  var EMAILJS = {"serviceId": "service_w5zmwyg", "templateId": "template_9bt4hey", "publicKey": "XhHW4IQb5WxRbHBZI"};
+  function sha256(text) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
+      return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    });
+  }
+  function sendCode() {
+    var code = String(Math.floor(100000 + Math.random() * 900000));
+    return sha256(code + fbUser.uid).then(function (hash) {
+      return fbDb.collection("users").doc(fbUser.uid).set({
+        codeHash: hash, codeExpires: Date.now() + 10 * 60 * 1000, email: fbUser.email
+      }, { merge: true });
+    }).then(function () {
+      return fetch("https://api.emailjs.com/api/v1.0/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: EMAILJS.serviceId,
+          template_id: EMAILJS.templateId,
+          user_id: EMAILJS.publicKey,
+          template_params: { to_email: fbUser.email, code: code }
+        })
+      });
+    }).then(function (r) { if (!r.ok) throw new Error("send failed"); });
+  }
+  function showCodeGate() {
+    hideLoginGate();
+    var gate = document.createElement("div");
+    gate.id = "loginGate";
+    gate.innerHTML =
+      '<div class="gateInner">' +
+      '<div class="gateIcon">✉️</div>' +
+      '<h2>確認コードを入力</h2>' +
+      '<p>' + (fbUser ? fbUser.email : "") + ' に6桁の番号を送ります。<br>メールに届いた番号を入れてください。</p>' +
+      '<input id="gateCode" type="text" inputmode="numeric" maxlength="6" placeholder="6桁の番号" style="text-align:center;font-size:24px;letter-spacing:6px">' +
+      '<p class="gateMsg" id="gateMsg"></p>' +
+      '<button type="button" class="gateBtn" id="gateVerify">確認する</button>' +
+      '<button type="button" class="gateSub" id="gateSend">コードを送る</button>' +
+      '<button type="button" class="gateSub" id="gateLogout" style="margin-top:10px">別のアカウントでログイン</button>' +
+      '</div>';
+    document.body.appendChild(gate);
+    $("gateSend").addEventListener("click", function () {
+      $("gateMsg").textContent = "送信中…";
+      sendCode().then(function () {
+        $("gateMsg").textContent = "コードを送りました。迷惑メールも見てください。";
+      }).catch(function () { $("gateMsg").textContent = "送れませんでした。少し待ってください。"; });
+    });
+    $("gateVerify").addEventListener("click", function () {
+      var code = $("gateCode").value.trim();
+      if (!/^\d{6}$/.test(code)) { $("gateMsg").textContent = "6桁の番号を入れてください。"; return; }
+      $("gateMsg").textContent = "確認中…";
+      fbDb.collection("users").doc(fbUser.uid).get().then(function (doc) {
+        var d = doc.exists ? doc.data() : {};
+        if (!d.codeHash || Date.now() > (d.codeExpires || 0)) {
+          $("gateMsg").textContent = "コードの期限が切れてます。もう一度送ってください。"; return;
+        }
+        return sha256(code + fbUser.uid).then(function (hash) {
+          if (hash !== d.codeHash) { $("gateMsg").textContent = "番号が違います。"; return; }
+          return fbDb.collection("users").doc(fbUser.uid).set(
+            { codeVerified: true, codeHash: null }, { merge: true }).then(function () {
+              hideLoginGate(); pullCloud();
+            });
+        });
+      }).catch(function () { $("gateMsg").textContent = "うまくいきませんでした。"; });
+    });
+    $("gateLogout").addEventListener("click", function () { firebase.auth().signOut(); });
+  }
   function showVerifyGate() {
     hideLoginGate();
     var gate = document.createElement("div");
@@ -1240,7 +1307,12 @@
         fbUser = user;
         updateAccountUI();
         if (user && user.emailVerified) { hideLoginGate(); pullCloud(); }
-        else if (user) showVerifyGate();
+        else if (user) {
+          fbDb.collection("users").doc(user.uid).get().then(function (doc) {
+            if (doc.exists && doc.data().codeVerified) { hideLoginGate(); pullCloud(); }
+            else showCodeGate();
+          }).catch(function () { showCodeGate(); });
+        }
         else showLoginGate();
       });
     });
