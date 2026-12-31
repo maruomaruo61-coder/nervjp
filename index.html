@@ -204,6 +204,14 @@
   .libBack { background:none; border:none; color:#fa2d48; font-family:inherit; font-size:16px; padding:6px 0; cursor:pointer; }
   .libNew { width:100%; background:#f5f5f7; border:none; border-radius:12px; color:#fa2d48; font-family:inherit; font-weight:700; font-size:16px; padding:14px; cursor:pointer; margin-bottom:14px; }
   .qAdd { color:#fa2d48; font-size:20px; padding:6px 8px; }
+
+  #lyricsBox { max-height: 46dvh; overflow-y: auto; border-radius: 20px; }
+  #lyricsText { white-space: normal; }
+  .lyricLine {
+    font-size: 24px; font-weight: 800; line-height: 1.45; color: rgba(0,0,0,.28);
+    padding: 7px 2px; cursor: pointer; transition: color .35s, transform .35s; transform-origin: left center;
+  }
+  .lyricLine.active { color: #000; transform: scale(1.04); }
 </style>
 </head>
 <body>
@@ -857,9 +865,44 @@
     var h = new Date().getHours();
     $("greet").textContent = "ようミュージック ・ " + (h < 5 ? "こんばんは" : h < 11 ? "おはよう" : h < 18 ? "こんにちは" : "こんばんは");
   })();
+  var syncedLines = [], lyricsTimer = null, activeLine = -1;
+  function parseLrc(lrc) {
+    var lines = [];
+    lrc.split("\n").forEach(function (row) {
+      var m = row.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
+      if (m && m[3].trim()) lines.push({ t: Number(m[1]) * 60 + Number(m[2]), text: m[3].trim() });
+    });
+    return lines.sort(function (a, b) { return a.t - b.t; });
+  }
+  function renderSyncedLyrics() {
+    var text = $("lyricsText");
+    text.innerHTML = "";
+    activeLine = -1;
+    syncedLines.forEach(function (line, i) {
+      var div = document.createElement("div");
+      div.className = "lyricLine";
+      div.textContent = line.text;
+      div.addEventListener("click", function () {
+        if (playerReady && player) player.seekTo(line.t, true);
+      });
+      text.appendChild(div);
+    });
+    if (lyricsTimer) clearInterval(lyricsTimer);
+    lyricsTimer = setInterval(function () {
+      if (!playerReady || !player || !syncedLines.length) return;
+      var c = player.getCurrentTime() || 0, idx = -1;
+      for (var i = 0; i < syncedLines.length; i++) { if (syncedLines[i].t <= c) idx = i; else break; }
+      if (idx === activeLine) return;
+      activeLine = idx;
+      var els = $("lyricsText").children;
+      for (var j = 0; j < els.length; j++) els[j].classList.toggle("active", j === idx);
+      if (idx >= 0 && els[idx]) els[idx].scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 300);
+  }
   $("lyricsBtn").addEventListener("click", function () {
     var box = $("lyricsBox"), text = $("lyricsText");
     if (current < 0) return;
+    if (!box.classList.contains("hidden")) { box.classList.add("hidden"); return; }
     box.classList.remove("hidden");
     text.textContent = "歌詞を探しています…";
     box.scrollIntoView({ behavior: "smooth" });
@@ -867,8 +910,11 @@
     var cleanTitle = song.title.replace(/\[.*?\]|\(.*?\)|【.*?】/g, "").trim();
     fetchJson("https://lrclib.net/api/search?q=" + encodeURIComponent(cleanTitle + " " + song.artist), 9000)
       .then(function (data) {
-        var hit = (data || []).filter(function (d) { return d.plainLyrics; })[0];
-        text.textContent = hit ? hit.plainLyrics : "この曲の歌詞は見つかりませんでした。";
+        var synced = (data || []).filter(function (d) { return d.syncedLyrics; })[0];
+        var plain = (data || []).filter(function (d) { return d.plainLyrics; })[0];
+        if (synced) { syncedLines = parseLrc(synced.syncedLyrics); renderSyncedLyrics(); }
+        else if (plain) { syncedLines = []; text.textContent = plain.plainLyrics; }
+        else text.textContent = "この曲の歌詞は見つかりませんでした。";
       })
       .catch(function () { text.textContent = "歌詞サーバーにつながりませんでした。"; });
   });
