@@ -1214,7 +1214,7 @@
           service_id: EMAILJS.serviceId,
           template_id: EMAILJS.templateId,
           user_id: EMAILJS.publicKey,
-          template_params: { to_email: fbUser.email, code: code }
+          template_params: { to_email: fbUser.email, code: code, name: "ようミュージック", email: fbUser.email }
         })
       });
     }).then(function (r) { if (!r.ok) throw new Error("send failed"); });
@@ -1260,6 +1260,11 @@
       }).catch(function () { $("gateMsg").textContent = "うまくいきませんでした。"; });
     });
     $("gateLogout").addEventListener("click", function () { firebase.auth().signOut(); });
+    // gateAutoSend: 開いたら自動でコードを送る
+    $("gateMsg").textContent = "コードを送信中…";
+    sendCode().then(function () {
+      $("gateMsg").textContent = "コードを送りました。メールを見てください（迷惑メールも）。";
+    }).catch(function () { $("gateMsg").textContent = "送れませんでした。「コードを送る」を押してください。"; });
   }
   function showVerifyGate() {
     hideLoginGate();
