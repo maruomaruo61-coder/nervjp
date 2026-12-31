@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ようミュージック | nervjp</title>
 <meta name="description" content="YouTubeの曲を音楽プレイヤー風に再生できるページ。">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#fa2d48">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ようミュージック">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -362,7 +368,7 @@
   var current = -1, shuffle = false, repeat = 0; // 0 off, 1 all, 2 one
   var favs = [];
   try { favs = JSON.parse(localStorage.getItem("nervMusicFavs") || "[]"); } catch (e) { favs = []; }
-  function saveFavs() { try { localStorage.setItem("nervMusicFavs", JSON.stringify(favs)); } catch (e) {} }
+  function saveFavs() { try { localStorage.setItem("nervMusicFavs", JSON.stringify(favs)); } catch (e) {} if (typeof pushCloud === "function") pushCloud(); }
   var MOODS = [
     { label: "ボカロ", q: "ボーカロイド 人気曲", emoji: "🎤", grad: "linear-gradient(135deg,#7a3cff,#ff3b9d)" },
     { label: "邦楽ヒット", q: "邦楽 ヒット曲 2026", emoji: "🇯🇵", grad: "linear-gradient(135deg,#ff3b57,#ff9d3b)" },
@@ -373,7 +379,7 @@
   ];
   var player = null, playerReady = false, seeking = false;
 
-  function save() { try { localStorage.setItem("nervMusicQueue", JSON.stringify(queue)); } catch (e) {} }
+  function save() { try { localStorage.setItem("nervMusicQueue", JSON.stringify(queue)); } catch (e) {} if (typeof pushCloud === "function") pushCloud(); }
   function fmt(sec) {
     sec = Math.max(0, Math.floor(sec || 0));
     return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2);
@@ -391,7 +397,7 @@
 
   var playlists = [];
   try { playlists = JSON.parse(localStorage.getItem("nervMusicPlaylists") || "[]"); } catch (e) { playlists = []; }
-  function savePlaylists() { try { localStorage.setItem("nervMusicPlaylists", JSON.stringify(playlists)); } catch (e) {} }
+  function savePlaylists() { try { localStorage.setItem("nervMusicPlaylists", JSON.stringify(playlists)); } catch (e) {} if (typeof pushCloud === "function") pushCloud(); }
   var libMode = "recent", libFilter = null;
   var LIB_TITLES = { recent: "最近追加した項目", playlists: "プレイリスト", artists: "アーティスト", albums: "アルバム", songs: "曲" };
 
@@ -724,6 +730,19 @@
     $("miniArtist").textContent = song.artist;
     $("lyricsBox").classList.add("hidden");
     updateFavBtn();
+    if ("mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: song.title, artist: song.artist, album: "ようミュージック",
+          artwork: [{ src: thumb(song.id), sizes: "480x360", type: "image/jpeg" }]
+        });
+        navigator.mediaSession.setActionHandler("play", function () { if (player) player.playVideo(); });
+        navigator.mediaSession.setActionHandler("pause", function () { if (player) player.pauseVideo(); });
+        navigator.mediaSession.setActionHandler("nexttrack", function () { var n = nextIndex(true); if (n >= 0) playIndex(n); });
+        navigator.mediaSession.setActionHandler("previoustrack", function () { if (current > 0) playIndex(current - 1); });
+        navigator.mediaSession.setActionHandler("seekto", function (d) { if (player && d.seekTime != null) player.seekTo(d.seekTime, true); });
+      } catch (e) {}
+    }
   }
 
   function updateFavBtn() {
@@ -764,8 +783,8 @@
           if (current >= 0) player.cueVideoById(queue[current].id);
         },
         onStateChange: function (e) {
-          if (e.data === YT.PlayerState.PLAYING) { $("playBtn").textContent = "⏸"; $("miniPlayBtn").textContent = "⏸"; }
-          if (e.data === YT.PlayerState.PAUSED) { $("playBtn").textContent = "▶"; $("miniPlayBtn").textContent = "▶"; }
+          if (e.data === YT.PlayerState.PLAYING) { $("playBtn").textContent = "⏸"; $("miniPlayBtn").textContent = "⏸"; if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }
+          if (e.data === YT.PlayerState.PAUSED) { $("playBtn").textContent = "▶"; $("miniPlayBtn").textContent = "▶"; if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused"; }
           if (e.data === YT.PlayerState.ENDED) {
             var n = nextIndex(false);
             if (n >= 0) playIndex(n); else { $("playBtn").textContent = "▶"; $("miniPlayBtn").textContent = "▶"; }
@@ -1081,11 +1100,145 @@
   $("addBtn").addEventListener("click", addSong);
   $("urlInput").addEventListener("keydown", function (e) { if (e.key === "Enter") addSong(); });
 
+  // ===== アカウント（Firebase） =====
+  var firebaseConfig = {
+    apiKey: "AIzaSyDpX8Hi67zAhWK6Z6Y8_poezMd6tXxqxYc",
+    authDomain: "yo-music-daed8.firebaseapp.com",
+    projectId: "yo-music-daed8",
+    storageBucket: "yo-music-daed8.firebasestorage.app",
+    messagingSenderId: "120230271528",
+    appId: "1:120230271528:web:c6d4173663fa781274f31d"
+  };
+  var fbUser = null, fbDb = null, syncTimer = null;
+  function loadFirebase(cb) {
+    if (window.firebase) { cb(); return; }
+    var urls = [
+      "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js",
+      "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js",
+      "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"
+    ];
+    (function next(i) {
+      if (i >= urls.length) { cb(); return; }
+      var sc = document.createElement("script");
+      sc.src = urls[i];
+      sc.onload = function () { next(i + 1); };
+      sc.onerror = function () { next(i + 1); };
+      document.head.appendChild(sc);
+    })(0);
+  }
+  function initAccount() {
+    loadFirebase(function () {
+      if (!window.firebase) return;
+      try { firebase.initializeApp(firebaseConfig); } catch (e) {}
+      fbDb = firebase.firestore();
+      firebase.auth().onAuthStateChanged(function (user) {
+        fbUser = user;
+        updateAccountUI();
+        if (user) pullCloud();
+      });
+    });
+  }
+  function updateAccountUI() {
+    var av = document.querySelector(".avatar");
+    if (av) av.textContent = fbUser ? (fbUser.email || "?").charAt(0).toUpperCase() : "🎧";
+  }
+  function pushCloud() {
+    if (!fbUser || !fbDb) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () {
+      fbDb.collection("users").doc(fbUser.uid).set({
+        queue: queue, favs: favs, playlists: playlists,
+        updatedAt: Date.now()
+      }).catch(function () {});
+    }, 800);
+  }
+  function pullCloud() {
+    if (!fbUser || !fbDb) return;
+    fbDb.collection("users").doc(fbUser.uid).get().then(function (doc) {
+      if (doc.exists) {
+        var d = doc.data();
+        if (Array.isArray(d.queue)) queue = d.queue;
+        if (Array.isArray(d.favs)) favs = d.favs;
+        if (Array.isArray(d.playlists)) playlists = d.playlists;
+        save(); saveFavs(); savePlaylists();
+        current = queue.length ? 0 : -1;
+        if (queue.length) showSong(queue[0]);
+        renderQueue();
+      } else {
+        pushCloud();
+      }
+    }).catch(function () {});
+  }
+  function openAccountSheet() {
+    closePlaylistSheet();
+    var modal = document.createElement("div");
+    modal.id = "plModal";
+    var sheet = document.createElement("div"); sheet.className = "sheet";
+    var h = document.createElement("h3");
+    h.textContent = fbUser ? "アカウント" : "ようミュージックにログイン";
+    sheet.appendChild(h);
+    if (fbUser) {
+      var p = document.createElement("p");
+      p.style.cssText = "color:#8e8e93;margin:0 0 16px";
+      p.textContent = fbUser.email + " でログイン中。ライブラリは自動で同期されます。";
+      sheet.appendChild(p);
+      var out = document.createElement("button");
+      out.type = "button"; out.className = "plCreate"; out.textContent = "ログアウト";
+      out.addEventListener("click", function () {
+        firebase.auth().signOut(); closePlaylistSheet();
+      });
+      sheet.appendChild(out);
+    } else {
+      var email = document.createElement("input");
+      email.type = "email"; email.placeholder = "メールアドレス"; email.autocomplete = "email";
+      var pass = document.createElement("input");
+      pass.type = "password"; pass.placeholder = "パスワード（6文字以上）"; pass.autocomplete = "current-password";
+      var msg = document.createElement("p");
+      msg.style.cssText = "color:#fa2d48;font-size:14px;margin:4px 0 10px;min-height:18px";
+      sheet.appendChild(email); sheet.appendChild(pass); sheet.appendChild(msg);
+      function authError(e) {
+        var c = (e && e.code) || "";
+        msg.textContent =
+          c.indexOf("email-already") >= 0 ? "そのメールは登録済みです。ログインしてください。" :
+          c.indexOf("weak-password") >= 0 ? "パスワードは6文字以上にしてください。" :
+          c.indexOf("invalid-email") >= 0 ? "メールアドレスの形が違います。" :
+          (c.indexOf("wrong-password") >= 0 || c.indexOf("invalid-credential") >= 0 || c.indexOf("user-not-found") >= 0) ? "メールかパスワードが違います。" :
+          "うまくいきませんでした。もう一度試してください。";
+      }
+      var login = document.createElement("button");
+      login.type = "button"; login.className = "plCreate"; login.textContent = "ログイン";
+      login.addEventListener("click", function () {
+        msg.textContent = "ログイン中…";
+        firebase.auth().signInWithEmailAndPassword(email.value.trim(), pass.value)
+          .then(closePlaylistSheet).catch(authError);
+      });
+      var signup = document.createElement("button");
+      signup.type = "button"; signup.className = "plChoice"; signup.textContent = "新しくアカウントを作る";
+      signup.style.textAlign = "center"; signup.style.color = "#fa2d48";
+      signup.addEventListener("click", function () {
+        msg.textContent = "作成中…";
+        firebase.auth().createUserWithEmailAndPassword(email.value.trim(), pass.value)
+          .then(closePlaylistSheet).catch(authError);
+      });
+      sheet.appendChild(login); sheet.appendChild(signup);
+    }
+    var cancel = document.createElement("button");
+    cancel.type = "button"; cancel.className = "plCancel"; cancel.textContent = "閉じる";
+    cancel.addEventListener("click", closePlaylistSheet);
+    sheet.appendChild(cancel);
+    modal.appendChild(sheet);
+    modal.addEventListener("click", function (e) { if (e.target === modal) closePlaylistSheet(); });
+    document.body.appendChild(modal);
+  }
   document.querySelectorAll("[data-lib]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       libMode = btn.getAttribute("data-lib"); libFilter = null; renderQueue();
     });
   });
+  var avatarEl = document.querySelector(".avatar");
+  if (avatarEl) { avatarEl.style.cursor = "pointer"; avatarEl.title = "アカウント"; avatarEl.addEventListener("click", openAccountSheet); }
+  initAccount();
+  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function () {}); }
   renderQueue();
   if (queue.length) { current = 0; showSong(queue[0]); renderQueue(); }
 })();
