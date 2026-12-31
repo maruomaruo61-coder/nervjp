@@ -1146,6 +1146,14 @@
     })(0);
   }
 
+
+  function nameToEmail(name) {
+    name = name.trim();
+    if (name.indexOf("@") >= 0) return name;
+    var b64 = btoa(unescape(encodeURIComponent(name.toLowerCase())))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return "u-" + b64 + "@yo-music.app";
+  }
   function showLoginGate() {
     if ($("loginGate")) return;
     var gate = document.createElement("div");
@@ -1155,8 +1163,7 @@
       '<div class="gateIcon">♪</div>' +
       '<h2>ようミュージック</h2>' +
       '<p>ログインすると使えます。<br>ライブラリやプレイリストはアカウントに保存されます。</p>' +
-      '<input id="gateName" type="text" placeholder="ユーザー名（新規登録のとき）" maxlength="20">' +
-      '<input id="gateEmail" type="email" placeholder="メールアドレス" autocomplete="email">' +
+      '<input id="gateName" type="text" placeholder="ユーザー名" maxlength="20" autocomplete="username">' +
       '<input id="gatePass" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password">' +
       '<input id="gatePass2" type="password" placeholder="パスワード（確認用・新規登録のとき）" autocomplete="new-password">' +
       '<p class="gateMsg" id="gateMsg"></p>' +
@@ -1167,16 +1174,16 @@
     function gateError(e) {
       var c = (e && e.code) || "";
       $("gateMsg").textContent =
-        c.indexOf("email-already") >= 0 ? "そのメールは登録済みです。ログインしてください。" :
+        c.indexOf("email-already") >= 0 ? "そのユーザー名は使われてます。別の名前にしてください。" :
         c.indexOf("weak-password") >= 0 ? "パスワードは6文字以上にしてください。" :
         c.indexOf("invalid-email") >= 0 ? "メールアドレスの形が違います。" :
-        (c.indexOf("wrong-password") >= 0 || c.indexOf("invalid-credential") >= 0 || c.indexOf("user-not-found") >= 0) ? "メールかパスワードが違います。" :
+        (c.indexOf("wrong-password") >= 0 || c.indexOf("invalid-credential") >= 0 || c.indexOf("user-not-found") >= 0) ? "ユーザー名かパスワードが違います。" :
         "うまくいきませんでした。もう一度試してください。";
     }
     $("gateLogin").addEventListener("click", function () {
       if (!window.firebase) { $("gateMsg").textContent = "読み込み中です。少し待ってください。"; return; }
       $("gateMsg").textContent = "ログイン中…";
-      firebase.auth().signInWithEmailAndPassword($("gateEmail").value.trim(), $("gatePass").value).catch(gateError);
+      firebase.auth().signInWithEmailAndPassword(nameToEmail($("gateName").value), $("gatePass").value).catch(gateError);
     });
     $("gateSignup").addEventListener("click", function () {
       if (!window.firebase) { $("gateMsg").textContent = "読み込み中です。少し待ってください。"; return; }
@@ -1184,9 +1191,9 @@
       var uname = $("gateName").value.trim();
       if (!uname) { $("gateMsg").textContent = "ユーザー名を入れてください。"; return; }
       if ($("gatePass").value !== $("gatePass2").value) { $("gateMsg").textContent = "パスワードが一致しません。もう一度入れてください。"; return; }
-      firebase.auth().createUserWithEmailAndPassword($("gateEmail").value.trim(), $("gatePass").value)
+      firebase.auth().createUserWithEmailAndPassword(nameToEmail(uname), $("gatePass").value)
         .then(function (cred) {
-          cred.user.sendEmailVerification().catch(function () {});
+          
           myUsername = uname;
           if (fbDb) fbDb.collection("users").doc(cred.user.uid).set(
             { username: uname, email: cred.user.email }, { merge: true }).catch(function () {});
@@ -1421,10 +1428,10 @@
       function authError(e) {
         var c = (e && e.code) || "";
         msg.textContent =
-          c.indexOf("email-already") >= 0 ? "そのメールは登録済みです。ログインしてください。" :
+          c.indexOf("email-already") >= 0 ? "そのユーザー名は使われてます。別の名前にしてください。" :
           c.indexOf("weak-password") >= 0 ? "パスワードは6文字以上にしてください。" :
           c.indexOf("invalid-email") >= 0 ? "メールアドレスの形が違います。" :
-          (c.indexOf("wrong-password") >= 0 || c.indexOf("invalid-credential") >= 0 || c.indexOf("user-not-found") >= 0) ? "メールかパスワードが違います。" :
+          (c.indexOf("wrong-password") >= 0 || c.indexOf("invalid-credential") >= 0 || c.indexOf("user-not-found") >= 0) ? "ユーザー名かパスワードが違います。" :
           "うまくいきませんでした。もう一度試してください。";
       }
       var login = document.createElement("button");
