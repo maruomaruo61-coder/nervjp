@@ -908,15 +908,25 @@
     box.scrollIntoView({ behavior: "smooth" });
     var song = queue[current];
     var cleanTitle = song.title.replace(/\[.*?\]|\(.*?\)|【.*?】/g, "").trim();
-    fetchJson("https://lrclib.net/api/search?q=" + encodeURIComponent(cleanTitle + " " + song.artist), 9000)
-      .then(function (data) {
-        var synced = (data || []).filter(function (d) { return d.syncedLyrics; })[0];
-        var plain = (data || []).filter(function (d) { return d.plainLyrics; })[0];
-        if (synced) { syncedLines = parseLrc(synced.syncedLyrics); renderSyncedLyrics(); }
-        else if (plain) { syncedLines = []; text.textContent = plain.plainLyrics; }
-        else text.textContent = "この曲の歌詞は見つかりませんでした。";
-      })
-      .catch(function () { text.textContent = "歌詞サーバーにつながりませんでした。"; });
+    var queries = [
+      cleanTitle + " " + song.artist,
+      cleanTitle.split("-").pop().trim(),
+      cleanTitle,
+      song.artist + " " + cleanTitle.split("-").pop().trim()
+    ].filter(function (q, i, arr) { return q && arr.indexOf(q) === i; });
+    function tryQuery(i) {
+      if (i >= queries.length) { text.textContent = "この曲の歌詞は見つかりませんでした。別の曲で試してみてください。"; return; }
+      fetchJson("https://lrclib.net/api/search?q=" + encodeURIComponent(queries[i]), 9000)
+        .then(function (data) {
+          var synced = (data || []).filter(function (d) { return d.syncedLyrics; })[0];
+          var plain = (data || []).filter(function (d) { return d.plainLyrics; })[0];
+          if (synced) { syncedLines = parseLrc(synced.syncedLyrics); renderSyncedLyrics(); }
+          else if (plain) { syncedLines = []; text.textContent = plain.plainLyrics; }
+          else tryQuery(i + 1);
+        })
+        .catch(function () { tryQuery(i + 1); });
+    }
+    tryQuery(0);
   });
   $("searchBtn").addEventListener("click", function () {
     closeNowPlaying();
