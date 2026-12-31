@@ -168,6 +168,38 @@
   #lyricsBox { background: #fff; border: none; box-shadow: 0 4px 20px rgba(0,0,0,.06); }
   #lyricsText { color: #1c1c1e; }
   .favOn { color: #fa2d48 !important; }
+
+  /* Apple Musicの形に寄せる */
+  .profileRow { align-items: flex-end; padding-bottom: 10px; border-bottom: 1px solid #e5e5ea; }
+  .profileRow .avatar { order: 3; width: 34px; height: 34px; font-size: 17px; }
+  .profileRow .spacer { order: 2; }
+  #statsBtn { display: none; }
+  .profileRow .appName { font-size: 34px; }
+  .profileRow .greet { font-size: 13px; font-weight: 600; text-transform: uppercase; }
+  .sectionTitle { border-top: none; padding-top: 0; margin-top: 26px; }
+  .songCard { flex-basis: 248px; }
+  .songCard img, .songCard .coverPh { width: 248px; height: 248px; border-radius: 12px; }
+  .songCard .cTitle { font-size: 15px; }
+  .addBox { background: none; padding: 0; }
+  .addBox h2 { font-size: 20px; }
+  .addRow input { border-radius: 10px; padding: 11px 14px; }
+  .addRow button { border-radius: 10px; }
+  .libMenu { margin: 6px 0 22px; }
+  .libMenu button {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    background: none; border: none; border-bottom: 1px solid #e5e5ea; color: #000;
+    font-family: inherit; font-size: 19px; padding: 13px 2px; cursor: pointer;
+  }
+  .libMenu .li { color: #fa2d48; font-size: 22px; width: 28px; text-align: center; }
+  .libMenu .chev { margin-left: auto; color: #c7c7cc; font-size: 18px; }
+  #bottomNav button .navIcon { font-size: 24px; }
+  #miniPlayer { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  #artWrap { width: min(86vw, 380px); margin-top: 34px; }
+  h1#title { font-size: 21px; margin-top: 30px; }
+  #artist { font-size: 19px; color: #fa2d48; }
+  #controls { padding: 0 26px; }
+  .ctl { font-size: 28px; }
+  .topbar .brand { color: #8e8e93; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -178,17 +210,17 @@
     <div class="profileRow">
       <div class="avatar">🎧</div>
       <div>
-        <div class="appName">ようミュージック</div>
+        <div class="appName">今すぐ聴く</div>
         <div class="greet" id="greet">こんにちは</div>
       </div>
       <div class="spacer"></div>
       <button class="iconBtn" id="statsBtn" type="button" aria-label="再生リスト">📊</button>
     </div>
 
-    <h2 class="sectionTitle">おすすめ</h2>
+    <h2 class="sectionTitle">おすすめのステーション</h2>
     <div class="cardRow" id="recoRow"></div>
 
-    <h2 class="sectionTitle">カテゴリ</h2>
+    <h2 class="sectionTitle">カテゴリから探す</h2>
     <div class="cardRow" id="moodRow"></div>
 
     <h2 class="sectionTitle">最近追加した項目</h2>
@@ -201,7 +233,7 @@
     <div class="addBox" style="margin-top:0">
       <h2>曲名で探す</h2>
       <div class="addRow">
-        <input id="searchInput" type="search" placeholder="曲名・アーティスト名">
+        <input id="searchInput" type="search" placeholder="🔍 アーティスト、曲、歌詞">
         <button id="searchGoBtn" type="button">検索</button>
       </div>
       <p class="hint">このページの中で検索して、そのまま再生できます。</p>
@@ -221,6 +253,8 @@
   <!-- ライブラリ -->
   <section id="viewLibrary" class="hidden">
     <h2 class="viewTitle">ライブラリ</h2>
+    <div class="libMenu"><button type="button"><span class="li">▤</span>プレイリスト<span class="chev">›</span></button><button type="button"><span class="li">🎤</span>アーティスト<span class="chev">›</span></button><button type="button"><span class="li">💿</span>アルバム<span class="chev">›</span></button><button type="button"><span class="li">🎵</span>曲<span class="chev">›</span></button></div>
+    <h2 class="sectionTitle">最近追加した項目</h2>
     <div id="queueList"></div>
   </section>
 
@@ -717,7 +751,7 @@
   $("searchInput").addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
   (function () {
     var h = new Date().getHours();
-    $("greet").textContent = h < 5 ? "こんばんは" : h < 11 ? "おはよう" : h < 18 ? "こんにちは" : "こんばんは";
+    $("greet").textContent = "ようミュージック ・ " + (h < 5 ? "こんばんは" : h < 11 ? "おはよう" : h < 18 ? "こんにちは" : "こんばんは");
   })();
   $("lyricsBtn").addEventListener("click", function () {
     var box = $("lyricsBox"), text = $("lyricsText");
