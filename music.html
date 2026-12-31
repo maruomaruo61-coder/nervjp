@@ -221,6 +221,12 @@
   #plModal input { width:100%; background:#e9e9ee; border:none; border-radius:12px; font-family:inherit; font-size:17px; padding:15px 16px; margin-bottom:10px; color:#000; }
   #plModal .plCreate { width:100%; background:#fa2d48; color:#fff; border:none; border-radius:12px; font-family:inherit; font-size:17px; font-weight:800; padding:15px; cursor:pointer; }
   #plModal .plCancel { width:100%; background:none; border:none; color:#fa2d48; font-family:inherit; font-size:17px; padding:14px; cursor:pointer; }
+
+  #plModal .plCoverPick { display:flex; align-items:center; gap:14px; width:100%; background:#f5f5f7; border:none; border-radius:12px; font-family:inherit; font-size:16px; font-weight:700; padding:12px 16px; margin-bottom:10px; cursor:pointer; color:#fa2d48; }
+  #plModal .plCoverPick img, #plModal .plCoverPick .ph { width:52px; height:52px; border-radius:9px; object-fit:cover; background:#e9e9ee; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .plCoverHead { display:block; width:180px; height:180px; margin:14px auto; border-radius:14px; object-fit:cover; box-shadow:0 14px 36px rgba(0,0,0,.22); cursor:pointer; }
+  .plCoverPh { display:flex; align-items:center; justify-content:center; background:linear-gradient(160deg,#fc5c7d,#fa2d48); color:#fff; font-size:56px; }
+  .plCoverHint { text-align:center; color:#8e8e93; font-size:13px; margin:-6px 0 14px; }
 </style>
 </head>
 <body>
@@ -389,6 +395,36 @@
   var libMode = "recent", libFilter = null;
   var LIB_TITLES = { recent: "最近追加した項目", playlists: "プレイリスト", artists: "アーティスト", albums: "アルバム", songs: "曲" };
 
+
+  function readCover(file, cb) {
+    if (!file) { cb(null); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var size = 400, canvas = document.createElement("canvas");
+        canvas.width = size; canvas.height = size;
+        var ctx = canvas.getContext("2d");
+        var scale = Math.max(size / img.width, size / img.height);
+        var w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        cb(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = function () { cb(null); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { cb(null); };
+    reader.readAsDataURL(file);
+  }
+  function pickCover(cb) {
+    var fi = document.createElement("input");
+    fi.type = "file"; fi.accept = "image/*"; fi.style.display = "none";
+    document.body.appendChild(fi);
+    fi.addEventListener("change", function () {
+      readCover(fi.files[0], function (cover) { fi.remove(); cb(cover); });
+    });
+    fi.click();
+  }
   function openPlaylistSheet(song) {
     closePlaylistSheet();
     var modal = document.createElement("div");
@@ -413,6 +449,21 @@
         sheet.appendChild(b);
       });
     }
+    var pickedCover = null;
+    var coverBtn = document.createElement("button");
+    coverBtn.type = "button"; coverBtn.className = "plCoverPick";
+    coverBtn.innerHTML = '<span class="ph">🖼️</span>アイコン写真を選ぶ';
+    coverBtn.addEventListener("click", function () {
+      pickCover(function (cover) {
+        if (!cover) return;
+        pickedCover = cover;
+        coverBtn.innerHTML = "";
+        var im = document.createElement("img"); im.src = cover; im.alt = "";
+        coverBtn.appendChild(im);
+        coverBtn.appendChild(document.createTextNode("写真を変える"));
+      });
+    });
+    sheet.appendChild(coverBtn);
     var input = document.createElement("input");
     input.type = "text"; input.placeholder = "新しいプレイリスト名"; input.maxLength = 40;
     sheet.appendChild(input);
@@ -422,7 +473,7 @@
     create.addEventListener("click", function () {
       var n = input.value.trim();
       if (!n) { input.focus(); return; }
-      var pl = { name: n, ids: song ? [song.id] : [] };
+      var pl = { name: n, ids: song ? [song.id] : [], cover: pickedCover };
       playlists.push(pl); savePlaylists(); closePlaylistSheet();
       libMode = "playlists"; libFilter = null; renderQueue(); switchView("viewLibrary");
     });
@@ -440,12 +491,19 @@
     var m = $("plModal"); if (m) m.remove();
   }
   function addToPlaylist(song) { openPlaylistSheet(song); }
-  function libRow(label, sub, emoji, onTap) {
+  function libRow(label, sub, emoji, onTap, cover) {
     var row = document.createElement("button");
     row.type = "button"; row.className = "qItem";
-    var icon = document.createElement("span");
-    icon.textContent = emoji;
-    icon.style.cssText = "width:52px;height:52px;border-radius:9px;background:#f5f5f7;display:flex;align-items:center;justify-content:center;font-size:24px;flex:0 0 auto";
+    var icon;
+    if (cover) {
+      icon = document.createElement("img");
+      icon.src = cover; icon.alt = "";
+      icon.style.cssText = "width:52px;height:52px;border-radius:9px;object-fit:cover;flex:0 0 auto";
+    } else {
+      icon = document.createElement("span");
+      icon.textContent = emoji;
+      icon.style.cssText = "width:52px;height:52px;border-radius:9px;background:#f5f5f7;display:flex;align-items:center;justify-content:center;font-size:24px;flex:0 0 auto";
+    }
     var text = document.createElement("span"); text.className = "qText";
     var t = document.createElement("div"); t.className = "qTitle"; t.textContent = label;
     var a = document.createElement("div"); a.className = "qArtist"; a.textContent = sub;
@@ -463,6 +521,28 @@
       back.type = "button"; back.className = "libBack"; back.textContent = "‹ ライブラリ";
       back.addEventListener("click", function () { libFilter = null; renderQueue(); });
       box.appendChild(back);
+      if (libFilter.playlistIndex != null) {
+        var plNow = playlists[libFilter.playlistIndex];
+        var head;
+        if (plNow.cover) {
+          head = document.createElement("img");
+          head.src = plNow.cover; head.alt = ""; head.className = "plCoverHead";
+        } else {
+          head = document.createElement("div");
+          head.className = "plCoverHead plCoverPh"; head.textContent = "🎵";
+        }
+        head.title = "タップして写真を変える";
+        head.addEventListener("click", function () {
+          pickCover(function (cover) {
+            if (!cover) return;
+            plNow.cover = cover; savePlaylists(); renderQueue();
+          });
+        });
+        box.appendChild(head);
+        var hint = document.createElement("p");
+        hint.className = "plCoverHint"; hint.textContent = "アイコンをタップで写真を変えられます";
+        box.appendChild(hint);
+      }
       var songs = queue.filter(libFilter.match);
       if (!songs.length) box.innerHTML += '<p class="empty">曲がありません。「曲」一覧の＋から追加できます。</p>';
       songs.forEach(function (song) { songRow(song, queue.indexOf(song), box); });
@@ -487,7 +567,7 @@
         box.appendChild(libRow(pl.name, pl.ids.length + "曲", "▤", function () {
           libFilter = { label: pl.name, playlistIndex: pi, match: function (song) { return pl.ids.indexOf(song.id) >= 0; } };
           renderQueue();
-        }));
+        }, pl.cover));
       });
       return;
     }
