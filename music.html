@@ -1184,10 +1184,45 @@
       if (!uname) { $("gateMsg").textContent = "ユーザー名を入れてください。"; return; }
       firebase.auth().createUserWithEmailAndPassword($("gateEmail").value.trim(), $("gatePass").value)
         .then(function (cred) {
+          cred.user.sendEmailVerification().catch(function () {});
           myUsername = uname;
           if (fbDb) fbDb.collection("users").doc(cred.user.uid).set(
             { username: uname, email: cred.user.email }, { merge: true }).catch(function () {});
         }).catch(gateError);
+    });
+  }
+
+  function showVerifyGate() {
+    hideLoginGate();
+    var gate = document.createElement("div");
+    gate.id = "loginGate";
+    gate.innerHTML =
+      '<div class="gateInner">' +
+      '<div class="gateIcon">✉️</div>' +
+      '<h2>メールを確認してね</h2>' +
+      '<p>' + (fbUser ? fbUser.email : "") + ' に確認メールを送りました。<br>メールの中のリンクを開いてから、下のボタンを押してください。</p>' +
+      '<p class="gateMsg" id="gateMsg"></p>' +
+      '<button type="button" class="gateBtn" id="gateCheck">確認できた</button>' +
+      '<button type="button" class="gateSub" id="gateResend">確認メールをもう一度送る</button>' +
+      '<button type="button" class="gateSub" id="gateLogout" style="margin-top:10px">別のアカウントでログイン</button>' +
+      '</div>';
+    document.body.appendChild(gate);
+    $("gateCheck").addEventListener("click", function () {
+      if (!fbUser) return;
+      $("gateMsg").textContent = "確認中…";
+      fbUser.reload().then(function () {
+        if (fbUser.emailVerified) { hideLoginGate(); pullCloud(); }
+        else $("gateMsg").textContent = "まだ確認できてません。メールのリンクを開いてください。";
+      }).catch(function () { $("gateMsg").textContent = "うまくいきませんでした。"; });
+    });
+    $("gateResend").addEventListener("click", function () {
+      if (!fbUser) return;
+      fbUser.sendEmailVerification().then(function () {
+        $("gateMsg").textContent = "確認メールを送りました。迷惑メールも見てください。";
+      }).catch(function () { $("gateMsg").textContent = "少し待ってからもう一度押してください。"; });
+    });
+    $("gateLogout").addEventListener("click", function () {
+      firebase.auth().signOut();
     });
   }
   function hideLoginGate() {
@@ -1202,7 +1237,8 @@
       firebase.auth().onAuthStateChanged(function (user) {
         fbUser = user;
         updateAccountUI();
-        if (user) { hideLoginGate(); pullCloud(); }
+        if (user && user.emailVerified) { hideLoginGate(); pullCloud(); }
+        else if (user) showVerifyGate();
         else showLoginGate();
       });
     });
