@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>りおミュージック | nervjp</title>
 <meta name="description" content="YouTubeの曲を音楽プレイヤー風に再生できるページ。">
-<meta name="theme-color" content="#0b0b10">
+<meta name="theme-color" content="#ffffff">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -127,6 +127,47 @@
   #lyricsBox { margin-top: 18px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-radius: 18px; padding: 18px; }
   #lyricsBox h2 { font-size: 15px; margin: 0 0 10px; }
   #lyricsText { white-space: pre-wrap; line-height: 1.9; font-size: 15px; color: #e8eaf0; margin: 0; }
+
+  /* Apple Music風テーマ */
+  body { background: #fff; color: #000; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  #bgArt { display: none; }
+  main { max-width: 560px; }
+  .avatar { background: linear-gradient(160deg,#fc5c7d,#fa2d48); box-shadow: 0 8px 20px rgba(250,45,72,.35); }
+  .profileRow .appName { font-size: 34px; letter-spacing: -.02em; }
+  .profileRow .greet { color: #8e8e93; }
+  .iconBtn { background: #f2f2f7; color: #fa2d48; }
+  .sectionTitle { font-size: 22px; letter-spacing: -.01em; border-top: 1px solid #e5e5ea; padding-top: 18px; }
+  .viewTitle { font-size: 34px; letter-spacing: -.02em; }
+  .songCard { color: #000; flex-basis: 176px; }
+  .songCard img, .songCard .coverPh { width: 176px; height: 176px; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+  .songCard .cArtist, .qItem .qArtist, .hint, .empty, #searchStatus { color: #8e8e93; }
+  .addBox { background: #f5f5f7; border: none; border-radius: 14px; }
+  .addRow input { background: #e9e9ee; border: none; color: #000; border-radius: 10px; }
+  .addRow button { background: #fa2d48; border-radius: 10px; }
+  .qItem { color: #000; border-radius: 10px; }
+  .qItem:hover { background: #f5f5f7; }
+  .qItem.playing { background: rgba(250,45,72,.08); }
+  .qItem.playing .qTitle { color: #fa2d48; }
+  .qItem .qDel { color: #c7c7cc; }
+  #miniPlayer { background: rgba(255,255,255,.92); backdrop-filter: blur(20px); border: 1px solid rgba(0,0,0,.06); box-shadow: 0 10px 34px rgba(0,0,0,.16); border-radius: 14px; }
+  #miniPlayer .mArtist { color: #8e8e93; }
+  #miniPlayer button { color: #000; }
+  #bottomNav { background: rgba(249,249,249,.94); backdrop-filter: blur(20px); border-top: 1px solid #d1d1d6; }
+  #bottomNav button { color: #8e8e93; font-weight: 500; }
+  #bottomNav button.active { color: #fa2d48; }
+  #bottomNav button.active .navIcon { background: none; }
+  #nowPlaying { background: linear-gradient(180deg,#f7f7f9,#ececf0); color: #000; }
+  #art { border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.28); }
+  #artPlaceholder { background: linear-gradient(160deg,#fc5c7d,#fa2d48); color: #fff; }
+  #artist, .times, #repeatLabel { color: #8e8e93; }
+  input[type="range"] { accent-color: #8e8e93; }
+  .ctl { color: #000; }
+  .ctl.on { color: #fa2d48; }
+  #playBtn { background: none; color: #000; box-shadow: none; font-size: 52px; }
+  .chip { background: #e9e9ee; color: #000; }
+  #lyricsBox { background: #fff; border: none; box-shadow: 0 4px 20px rgba(0,0,0,.06); }
+  #lyricsText { color: #1c1c1e; }
+  .favOn { color: #fa2d48 !important; }
 </style>
 </head>
 <body>
@@ -144,13 +185,13 @@
       <button class="iconBtn" id="statsBtn" type="button" aria-label="再生リスト">📊</button>
     </div>
 
-    <h2 class="sectionTitle">あなたへのおすすめ</h2>
+    <h2 class="sectionTitle">おすすめ</h2>
     <div class="cardRow" id="recoRow"></div>
 
-    <h2 class="sectionTitle">気分で探す</h2>
+    <h2 class="sectionTitle">カテゴリ</h2>
     <div class="cardRow" id="moodRow"></div>
 
-    <h2 class="sectionTitle">最近追加した曲</h2>
+    <h2 class="sectionTitle">最近追加した項目</h2>
     <div id="recentList"></div>
   </section>
 
@@ -242,9 +283,9 @@
 </div>
 
 <nav id="bottomNav">
-  <button type="button" data-view="viewHome" class="active"><span class="navIcon">🏠</span>ホーム</button>
+  <button type="button" data-view="viewHome" class="active"><span class="navIcon">▶️</span>今すぐ聴く</button>
   <button type="button" data-view="viewSearch"><span class="navIcon">🔍</span>検索</button>
-  <button type="button" data-view="viewLibrary"><span class="navIcon">🎵</span>ライブラリ</button>
+  <button type="button" data-view="viewLibrary"><span class="navIcon">🎧</span>ライブラリ</button>
   <button type="button" data-view="viewFav"><span class="navIcon">🤍</span>お気に入り</button>
 </nav>
 
