@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>りおミュージック | nervjp</title>
+<title>ようミュージック | nervjp</title>
 <meta name="description" content="YouTubeの曲を音楽プレイヤー風に再生できるページ。">
 <meta name="theme-color" content="#ffffff">
 <style>
@@ -178,7 +178,7 @@
     <div class="profileRow">
       <div class="avatar">🎧</div>
       <div>
-        <div class="appName">りおミュージック</div>
+        <div class="appName">ようミュージック</div>
         <div class="greet" id="greet">こんにちは</div>
       </div>
       <div class="spacer"></div>
@@ -451,7 +451,7 @@
     var bg = $("bgArt");
     bg.style.backgroundImage = "url(" + thumb(song.id) + ")";
     bg.style.opacity = "1";
-    document.title = song.title + " | りおミュージック";
+    document.title = song.title + " | ようミュージック";
     $("miniPlayer").classList.remove("hidden");
     $("miniArt").src = thumb(song.id);
     $("miniTitle").textContent = song.title;
