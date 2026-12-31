@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ようミュージック | nervjp</title>
+<title>あやちゃん | nervjp</title>
 <meta name="description" content="YouTubeの曲を音楽プレイヤー風に再生できるページ。">
 <meta name="theme-color" content="#fa2d48">
 <link rel="manifest" href="/manifest.json">
@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="ようミュージック">
+<meta name="apple-mobile-web-app-title" content="あやちゃん">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -737,7 +737,7 @@
     var bg = $("bgArt");
     bg.style.backgroundImage = "url(" + thumb(song.id) + ")";
     bg.style.opacity = "1";
-    document.title = song.title + " | ようミュージック";
+    document.title = song.title + " | あやちゃん";
     $("miniPlayer").classList.remove("hidden");
     $("miniArt").src = thumb(song.id);
     $("miniTitle").textContent = song.title;
@@ -747,7 +747,7 @@
     if ("mediaSession" in navigator) {
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: song.title, artist: song.artist, album: "ようミュージック",
+          title: song.title, artist: song.artist, album: "あやちゃん",
           artwork: [{ src: thumb(song.id), sizes: "480x360", type: "image/jpeg" }]
         });
         navigator.mediaSession.setActionHandler("play", function () { if (player) player.playVideo(); });
@@ -1021,7 +1021,7 @@
   $("searchInput").addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
   (function () {
     var h = new Date().getHours();
-    $("greet").textContent = "ようミュージック ・ " + (h < 5 ? "こんばんは" : h < 11 ? "おはよう" : h < 18 ? "こんにちは" : "こんばんは");
+    $("greet").textContent = "あやちゃん ・ " + (h < 5 ? "こんばんは" : h < 11 ? "おはよう" : h < 18 ? "こんにちは" : "こんばんは");
   })();
   var syncedLines = [], lyricsTimer = null, activeLine = -1;
   function parseLrc(lrc) {
@@ -1161,7 +1161,7 @@
     gate.innerHTML =
       '<div class="gateInner">' +
       '<div class="gateIcon">♪</div>' +
-      '<h2>ようミュージック</h2>' +
+      '<h2>あやちゃん</h2>' +
       '<p>ログインすると使えます。<br>ライブラリやプレイリストはアカウントに保存されます。</p>' +
       '<input id="gateName" type="text" placeholder="ユーザー名" autocomplete="username">' +
       '<input id="gatePass" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password">' +
@@ -1221,7 +1221,7 @@
           service_id: EMAILJS.serviceId,
           template_id: EMAILJS.templateId,
           user_id: EMAILJS.publicKey,
-          template_params: { to_email: fbUser.email, code: code, name: "ようミュージック", email: fbUser.email }
+          template_params: { to_email: fbUser.email, code: code, name: "あやちゃん", email: fbUser.email }
         })
       });
     }).then(function (r) { if (!r.ok) throw new Error("send failed"); });
@@ -1362,7 +1362,7 @@
     modal.id = "plModal";
     var sheet = document.createElement("div"); sheet.className = "sheet";
     var h = document.createElement("h3");
-    h.textContent = fbUser ? "アカウント" : "ようミュージックにログイン";
+    h.textContent = fbUser ? "アカウント" : "あやちゃんにログイン";
     sheet.appendChild(h);
     if (fbUser) {
       var p = document.createElement("p");
