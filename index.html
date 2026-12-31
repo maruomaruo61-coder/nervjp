@@ -1311,13 +1311,7 @@
       firebase.auth().onAuthStateChanged(function (user) {
         fbUser = user;
         updateAccountUI();
-        if (user && user.emailVerified) { hideLoginGate(); pullCloud(); }
-        else if (user) {
-          fbDb.collection("users").doc(user.uid).get().then(function (doc) {
-            if (doc.exists && doc.data().codeVerified) { hideLoginGate(); pullCloud(); }
-            else showCodeGate();
-          }).catch(function () { showCodeGate(); });
-        }
+        if (user) { hideLoginGate(); pullCloud(); }
         else showLoginGate();
       });
     });
