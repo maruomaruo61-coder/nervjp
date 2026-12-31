@@ -200,6 +200,10 @@
   #controls { padding: 0 26px; }
   .ctl { font-size: 28px; }
   .topbar .brand { color: #8e8e93; font-size: 13px; }
+
+  .libBack { background:none; border:none; color:#fa2d48; font-family:inherit; font-size:16px; padding:6px 0; cursor:pointer; }
+  .libNew { width:100%; background:#f5f5f7; border:none; border-radius:12px; color:#fa2d48; font-family:inherit; font-weight:700; font-size:16px; padding:14px; cursor:pointer; margin-bottom:14px; }
+  .qAdd { color:#fa2d48; font-size:20px; padding:6px 8px; }
 </style>
 </head>
 <body>
@@ -253,8 +257,8 @@
   <!-- ライブラリ -->
   <section id="viewLibrary" class="hidden">
     <h2 class="viewTitle">ライブラリ</h2>
-    <div class="libMenu"><button type="button"><span class="li">▤</span>プレイリスト<span class="chev">›</span></button><button type="button"><span class="li">🎤</span>アーティスト<span class="chev">›</span></button><button type="button"><span class="li">💿</span>アルバム<span class="chev">›</span></button><button type="button"><span class="li">🎵</span>曲<span class="chev">›</span></button></div>
-    <h2 class="sectionTitle">最近追加した項目</h2>
+    <div class="libMenu"><button type="button" data-lib="playlists"><span class="li">▤</span>プレイリスト<span class="chev">›</span></button><button type="button" data-lib="artists"><span class="li">🎤</span>アーティスト<span class="chev">›</span></button><button type="button" data-lib="albums"><span class="li">💿</span>アルバム<span class="chev">›</span></button><button type="button" data-lib="songs"><span class="li">🎵</span>曲<span class="chev">›</span></button></div>
+    <h2 class="sectionTitle" id="libTitle">最近追加した項目</h2>
     <div id="queueList"></div>
   </section>
 
@@ -361,8 +365,106 @@
     return null;
   }
 
+
+  var playlists = [];
+  try { playlists = JSON.parse(localStorage.getItem("nervMusicPlaylists") || "[]"); } catch (e) { playlists = []; }
+  function savePlaylists() { try { localStorage.setItem("nervMusicPlaylists", JSON.stringify(playlists)); } catch (e) {} }
+  var libMode = "recent", libFilter = null;
+  var LIB_TITLES = { recent: "最近追加した項目", playlists: "プレイリスト", artists: "アーティスト", albums: "アルバム", songs: "曲" };
+  function addToPlaylist(song) {
+    if (!playlists.length) {
+      var n = prompt("プレイリスト名を入れてください");
+      if (!n) return;
+      playlists.push({ name: n, ids: [] });
+    }
+    var list = playlists.map(function (pl, i) { return (i + 1) + ". " + pl.name; }).join("\n");
+    var sel = prompt("どのプレイリストに入れますか？\n" + list + "\n\n新しい名前を入れると新規作成します", "1");
+    if (!sel) return;
+    var idx = parseInt(sel, 10) - 1;
+    var pl;
+    if (idx >= 0 && idx < playlists.length && String(idx + 1) === sel.trim()) pl = playlists[idx];
+    else { pl = { name: sel.trim(), ids: [] }; playlists.push(pl); }
+    if (pl.ids.indexOf(song.id) < 0) pl.ids.push(song.id);
+    savePlaylists();
+    alert("「" + pl.name + "」に追加しました");
+  }
+  function libRow(label, sub, emoji, onTap) {
+    var row = document.createElement("button");
+    row.type = "button"; row.className = "qItem";
+    var icon = document.createElement("span");
+    icon.textContent = emoji;
+    icon.style.cssText = "width:52px;height:52px;border-radius:9px;background:#f5f5f7;display:flex;align-items:center;justify-content:center;font-size:24px;flex:0 0 auto";
+    var text = document.createElement("span"); text.className = "qText";
+    var t = document.createElement("div"); t.className = "qTitle"; t.textContent = label;
+    var a = document.createElement("div"); a.className = "qArtist"; a.textContent = sub;
+    text.appendChild(t); text.appendChild(a);
+    var chev = document.createElement("span"); chev.className = "qDel"; chev.textContent = "›";
+    row.appendChild(icon); row.appendChild(text); row.appendChild(chev);
+    row.addEventListener("click", onTap);
+    return row;
+  }
+  function renderLibrary(box) {
+    $("libTitle").textContent = libFilter ? libFilter.label : LIB_TITLES[libMode];
+    box.innerHTML = "";
+    if (libFilter) {
+      var back = document.createElement("button");
+      back.type = "button"; back.className = "libBack"; back.textContent = "‹ ライブラリ";
+      back.addEventListener("click", function () { libFilter = null; renderQueue(); });
+      box.appendChild(back);
+      var songs = queue.filter(libFilter.match);
+      if (!songs.length) box.innerHTML += '<p class="empty">曲がありません。「曲」一覧の＋から追加できます。</p>';
+      songs.forEach(function (song) { songRow(song, queue.indexOf(song), box); });
+      if (libFilter.playlistIndex != null) {
+        var del = document.createElement("button");
+        del.type = "button"; del.className = "libNew"; del.textContent = "このプレイリストを削除";
+        del.addEventListener("click", function () {
+          playlists.splice(libFilter.playlistIndex, 1); savePlaylists();
+          libFilter = null; renderQueue();
+        });
+        box.appendChild(del);
+      }
+      return;
+    }
+    if (libMode === "playlists") {
+      var nb = document.createElement("button");
+      nb.type = "button"; nb.className = "libNew"; nb.textContent = "＋ 新規プレイリスト";
+      nb.addEventListener("click", function () {
+        var n = prompt("プレイリスト名を入れてください");
+        if (!n) return;
+        playlists.push({ name: n, ids: [] }); savePlaylists(); renderQueue();
+      });
+      box.appendChild(nb);
+      if (!playlists.length) box.innerHTML += '<p class="empty">プレイリストはまだありません。</p>';
+      playlists.forEach(function (pl, pi) {
+        box.appendChild(libRow(pl.name, pl.ids.length + "曲", "▤", function () {
+          libFilter = { label: pl.name, playlistIndex: pi, match: function (song) { return pl.ids.indexOf(song.id) >= 0; } };
+          renderQueue();
+        }));
+      });
+      return;
+    }
+    if (libMode === "artists" || libMode === "albums") {
+      var groups = {};
+      queue.forEach(function (song) { var k = song.artist || "不明"; (groups[k] = groups[k] || []).push(song); });
+      var keys = Object.keys(groups);
+      if (!keys.length) { box.innerHTML = '<p class="empty">まだ曲がありません。</p>'; return; }
+      keys.forEach(function (k) {
+        box.appendChild(libRow(k, groups[k].length + "曲", libMode === "artists" ? "🎤" : "💿", function () {
+          libFilter = { label: k, match: function (song) { return (song.artist || "不明") === k; } };
+          renderQueue();
+        }));
+      });
+      return;
+    }
+    // songs: fall through to normal list
+  }
+
   function renderQueue() {
     var box = $("queueList");
+    if (libMode !== "recent" && libMode !== "songs" || libFilter) {
+      renderLibrary(box); renderHome(); renderFavs(); return;
+    }
+    $("libTitle").textContent = LIB_TITLES[libMode];
     box.innerHTML = "";
     if (!queue.length) {
       box.innerHTML = '<p class="empty">まだ曲がありません。「検索」タブからYouTubeリンクを貼って追加してください。</p>';
@@ -388,7 +490,9 @@
         if (current === i) current = -1; else if (current > i) current -= 1;
         save(); renderQueue();
       });
-      row.appendChild(img); row.appendChild(text); row.appendChild(del);
+      var add = document.createElement("span"); add.className = "qAdd"; add.textContent = "＋";
+      add.addEventListener("click", function (e) { e.stopPropagation(); addToPlaylist(song); });
+      row.appendChild(img); row.appendChild(text); row.appendChild(add); row.appendChild(del);
       row.addEventListener("click", function () { playIndex(i); openNowPlaying(); });
       box.appendChild(row);
     });
@@ -801,6 +905,11 @@
   $("addBtn").addEventListener("click", addSong);
   $("urlInput").addEventListener("keydown", function (e) { if (e.key === "Enter") addSong(); });
 
+  document.querySelectorAll("[data-lib]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      libMode = btn.getAttribute("data-lib"); libFilter = null; renderQueue();
+    });
+  });
   renderQueue();
   if (queue.length) { current = 0; showSong(queue[0]); renderQueue(); }
 })();
